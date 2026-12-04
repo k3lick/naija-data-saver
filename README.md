@@ -16,6 +16,23 @@ Point your browser at it and it will:
 Pure Python standard library. No pip packages, no API keys, no AI
 features, nothing phones home. It runs entirely on your own device.
 
+---
+
+## Quick start (5 minutes)
+
+1. Install it (see your platform below).
+2. Start it: `bash install.sh` (Termux/Linux/macOS) or `.\install.ps1`
+   (Windows).
+3. Open the dashboard: <http://127.0.0.1:8899/>
+4. Point your browser at the proxy `127.0.0.1` port `8899`
+   (step-by-step below).
+5. Browse normally. Refresh the dashboard to watch the saved bytes
+   and blocked trackers add up.
+
+That's it. Everything below is detail.
+
+---
+
 ## Install
 
 ### Termux (Android)
@@ -55,10 +72,23 @@ Stop with `.\install.ps1 -Stop`. If PowerShell complains about script
 execution policy, run:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
-## Point your browser at the proxy
+---
 
-The proxy listens on **127.0.0.1 port 8899** by default, and the
-dashboard is at <http://127.0.0.1:8899/>.
+## User guide
+
+### 1. Start and stop
+
+| Action | Termux / Linux / macOS | Windows |
+|---|---|---|
+| Start (background) | `bash install.sh` | `.\install.ps1` |
+| Start (foreground) | `bash install.sh --foreground` | — |
+| Restart | `bash install.sh --start-only` | `.\install.ps1` |
+| Stop | `bash stop.sh` | `.\install.ps1 -Stop` |
+
+The proxy listens on **127.0.0.1 port 8899** by default. The dashboard
+is at <http://127.0.0.1:8899/>.
+
+### 2. Point your browser at the proxy
 
 - **Firefox (desktop/Android):** Settings → General → Network Settings
   → Manual proxy configuration → HTTP Proxy `127.0.0.1`, Port `8899`.
@@ -76,7 +106,31 @@ dashboard is at <http://127.0.0.1:8899/>.
   (add `--noproxy ''` if your shell has a `no_proxy` variable that
   bypasses localhost).
 
-## Configuration
+When you stop the proxy, remember to remove the proxy setting from
+your browser, or pages won't load.
+
+### 3. Reading the dashboard
+
+Open <http://127.0.0.1:8899/>. It refreshes itself every 5 seconds.
+
+- **Total data saved** (big green number) — bytes you did *not*
+  download again, from cache hits + gzip (see the maths below).
+- **Cache hit rate** — hits ÷ (hits + misses) over cacheable GETs.
+  Higher is better; it climbs as you revisit pages.
+- **Cache hits / misses** — hits were served from disk (free);
+  misses were fetched from the internet and stored for next time.
+- **Ads/trackers blocked** — requests refused because the domain is
+  on the blocklist. Counted as requests, never as invented bytes.
+- **Cache size** — how much disk the cache is using, and how many
+  pages it holds. Capped by `MAX_CACHE_MB` (default 200 MB); oldest
+  pages are evicted beyond the cap.
+- **Data served to you** — total bytes delivered to your browser.
+- **Per-domain table** — requests, hits, blocked and saved bytes for
+  each site, so you can see where your data goes.
+- **Clear cache** button — empties the cache immediately (stats for
+  hits/misses keep counting; use it if a site looks stale).
+
+### 4. Configuration
 
 Copy `.env.example` to `.env` (the installer does this for you) and edit:
 
@@ -89,9 +143,17 @@ Copy `.env.example` to `.env` (the installer does this for you) and edit:
 | `MAX_CACHE_MB` | `200` | Cache size cap; oldest pages evicted beyond it |
 
 Per-URL TTL: if an origin sends `Cache-Control: max-age=N`, that value
-wins over the default.
+wins over the default. Restart the proxy after editing `.env`.
 
-## API
+### 5. Editing the blocklist
+
+`blocklist.txt` holds one domain per line (~120 bundled ad/tracker
+domains). Subdomains match automatically — listing `doubleclick.net`
+also blocks `ads.doubleclick.net`. Add or remove lines freely, then
+restart. Set `BLOCKLIST_ENABLED=false` in `.env` to turn blocking off
+entirely.
+
+### 6. API (for scripts and other tools)
 
 | Endpoint | Method | Returns |
 |---|---|---|
@@ -99,6 +161,10 @@ wins over the default.
 | `/healthz` | GET | `{"status": "ok", ...}` |
 | `/stats` | GET | JSON: total saved MB, per-domain table, cache hit rate |
 | `/cache/clear` | POST | Empties the cache |
+
+Example: `curl http://127.0.0.1:8899/stats`
+
+---
 
 ## How the savings number is calculated
 
@@ -144,6 +210,43 @@ Honest accounting, no invented figures:
 - The proxy binds to localhost only. Don't expose it to your LAN
   unless you understand the risks of an open proxy.
 
+---
+
+## Troubleshooting
+
+**Pages won't load at all.**
+The proxy isn't running, or the browser proxy setting is wrong. Start
+the proxy (`bash install.sh`), confirm <http://127.0.0.1:8899/healthz>
+answers, and check the browser is set to `127.0.0.1` port `8899`.
+If you stopped the proxy, remove the browser's proxy setting.
+
+**"Address already in use" / port busy.**
+Something else is on port 8899 (maybe an old copy still running).
+Stop it with `bash stop.sh`, or change `PORT` in `.env` and restart
+(and update the browser setting to match).
+
+**Dashboard shows zeros.**
+No traffic has gone through the proxy yet. Make sure the browser
+proxy setting is actually applied — on Android, Wi-Fi proxy settings
+only apply to that Wi-Fi network, and mobile-data APN proxies are
+often ignored. Firefox's own proxy setting is the most reliable test.
+
+**A site looks stale or broken.**
+Hit **Clear cache** on the dashboard, or `POST /cache/clear`. If a
+site still misbehaves, it may need WebSockets or HTTP/2 — bypass the
+proxy for that site in your browser settings.
+
+**On Termux, the proxy dies when I close the app.**
+Run `termux-wake-lock` before starting, and keep Termux in the
+recent-apps list. Android battery optimisation can also kill it —
+set Termux to "Unrestricted" battery use in Android Settings.
+
+**PowerShell refuses to run install.ps1.**
+Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then
+try again.
+
+---
+
 ## Tests
 
 ```bash
@@ -167,3 +270,7 @@ logs, cache clear, CONNECT tunnelling, health/dashboard endpoints.
 | `stop.sh` | Stop a background instance |
 | `.env.example` | Configuration template |
 | `tests/test_proxy.py` | Test suite |
+
+## Licence
+
+MIT — do what you like, no warranty.
