@@ -3,7 +3,7 @@
 A local caching/compression HTTP proxy that reduces mobile data usage,
 with a web dashboard showing exactly how much data was saved.
 
-**Demo page:** <https://naija-data-saver.100kelick.workers.dev> — the dashboard UI with clearly-labelled **sample data** (the real proxy runs on your own device; install it to see your own numbers).
+**Product page:** <https://naija-data-saver.100kelick.workers.dev> — the dashboard UI preview with clearly-labelled **sample data** (the real proxy runs on your own device; install it to see your own numbers).
 
 Point your browser at it and it will:
 
