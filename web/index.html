@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>naija-data-saver — dashboard</title>
+<style>
+  :root {
+    --bg: #0f172a; --panel: #1e293b; --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #22c55e; --accent2: #38bdf8; --danger: #f87171; --border: #334155;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 16px; max-width: 860px; margin-inline: auto;
+  }
+  header h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  header p { color: var(--muted); margin: 0 0 16px; font-size: .9rem; }
+  .big {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px; text-align: center; margin-bottom: 14px;
+  }
+  .big .num { font-size: 2.6rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .big .label { color: var(--muted); font-size: .95rem; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .card .v { font-size: 1.35rem; font-weight: 700; }
+  .card .k { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: .88rem; }
+  th, td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; word-break: break-all; }
+  th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,.03); }
+  tr:last-child td { border-bottom: none; }
+  .actions { display: flex; gap: 10px; margin: 16px 0; flex-wrap: wrap; align-items: center; }
+  button {
+    background: var(--accent2); color: #082f49; border: 0; border-radius: 10px;
+    padding: 11px 18px; font-size: .95rem; font-weight: 700; cursor: pointer;
+  }
+  button.danger { background: var(--danger); color: #450a0a; }
+  button:active { opacity: .8; }
+  .status { color: var(--muted); font-size: .85rem; }
+  .empty { color: var(--muted); text-align: center; padding: 18px; }
+  footer { color: var(--muted); font-size: .8rem; margin-top: 18px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📉 naija-data-saver</h1>
+  <p>Local caching proxy — data you did <em>not</em> have to download again.</p>
+</header>
+
+<section class="big">
+  <div class="num" id="savedMb">0 MB</div>
+  <div class="label">total data saved</div>
+</section>
+
+<section class="grid">
+  <div class="card"><div class="v" id="hitRate">0%</div><div class="k">cache hit rate</div></div>
+  <div class="card"><div class="v" id="hits">0</div><div class="k">cache hits</div></div>
+  <div class="card"><div class="v" id="misses">0</div><div class="k">cache misses</div></div>
+  <div class="card"><div class="v" id="blocked">0</div><div class="k">ads/trackers blocked</div></div>
+  <div class="card"><div class="v" id="cacheSize">0 MB</div><div class="k">cache size</div></div>
+  <div class="card"><div class="v" id="served">0 MB</div><div class="k">data served to you</div></div>
+</section>
+
+<div class="actions">
+  <button id="refreshBtn" type="button">Refresh</button>
+  <button id="clearBtn" type="button" class="danger">Clear cache</button>
+  <span class="status" id="status">Loading…</span>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Domain</th><th>Requests</th><th>Hits</th><th>Blocked</th><th>Saved</th></tr>
+  </thead>
+  <tbody id="domainRows">
+    <tr><td colspan="5" class="empty">No traffic yet — browse through the proxy and come back.</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  Savings = bytes served from cache instead of re-downloaded, plus gzip
+  compression savings on text. HTTPS traffic is tunnelled (pass-through)
+  and cannot be cached, so it does not add to the savings number.
+</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+function fmtBytes(n) {
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + " MB";
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+}
+
+async function loadStats() {
+  try {
+    const res = await fetch("/stats", { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const s = await res.json();
+    $("savedMb").textContent = fmtBytes(s.total_saved_bytes);
+    $("hitRate").textContent = (s.cache_hit_rate * 100).toFixed(1) + "%";
+    $("hits").textContent = s.cache_hits;
+    $("misses").textContent = s.cache_misses;
+    $("blocked").textContent = s.total_blocked_requests;
+    $("cacheSize").textContent = fmtBytes(s.cache_bytes) + " (" + s.cache_entries + " pages)";
+    $("served").textContent = fmtBytes(s.total_served_bytes);
+
+    const tbody = $("domainRows");
+    tbody.innerHTML = "";
+    if (!s.domains.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">No traffic yet — browse through the proxy and come back.</td></tr>';
+    } else {
+      for (const d of s.domains.slice(0, 25)) {
+        const tr = document.createElement("tr");
+        const cells = [d.domain, d.requests, d.hits, d.blocked, fmtBytes(d.bytes_saved)];
+        for (const c of cells) {
+          const td = document.createElement("td");
+          td.textContent = c;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+    $("status").textContent = "Updated " + new Date().toLocaleTimeString();
+  } catch (err) {
+    $("status").textContent = "Could not load stats: " + err.message;
+  }
+}
+
+$("refreshBtn").addEventListener("click", loadStats);
+$("clearBtn").addEventListener("click", async () => {
+  if (!confirm("Clear the whole cache? Saved pages will be re-downloaded next visit.")) return;
+  try {
+    const res = await fetch("/cache/clear", { method: "POST" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    $("status").textContent = "Cache cleared.";
+    loadStats();
+  } catch (err) {
+    $("status").textContent = "Clear failed: " + err.message;
+  }
+});
+
+loadStats();
+setInterval(loadStats, 5000);
+</script>
+</body>
+</html>

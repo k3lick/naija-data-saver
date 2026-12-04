@@ -1,0 +1,20 @@
+# Local config (may contain personal settings)
+.env
+
+# Cache database and runtime files
+cache.sqlite3
+cache.sqlite3-journal
+cache.sqlite3-wal
+*.log
+*.pid
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
