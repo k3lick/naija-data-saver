@@ -49,7 +49,7 @@ Stop it later with `bash stop.sh`. To restart: `bash install.sh --start-only`.
 > Tip: run `termux-wake-lock` first so Android doesn't kill Termux in
 > the background.
 
-### Linux / macOS (bash)
+### Linux (bash)
 
 ```bash
 git clone https://github.com/k3lick/naija-data-saver.git
@@ -57,8 +57,20 @@ cd naija-data-saver
 bash install.sh
 ```
 
-If Python 3 is missing, the script installs it (apt-get / Homebrew).
+If Python 3 is missing, the script installs it via apt-get.
 `bash install.sh --foreground` runs it in the terminal instead.
+
+### macOS
+
+```bash
+git clone https://github.com/k3lick/naija-data-saver.git
+cd naija-data-saver
+bash install.sh
+```
+
+If Python 3 is missing, the script installs it via Homebrew (or run
+`xcode-select --install` first). `bash install.sh --foreground` runs it in
+the terminal instead.
 
 ### Windows (PowerShell)
 
